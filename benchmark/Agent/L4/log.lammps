@@ -1,0 +1,19 @@
+LAMMPS (2 Apr 2025)
+OMP_NUM_THREADS environment is not set. Defaulting to 1 thread. (src/comm.cpp:99)
+  using 1 OpenMP thread(s) per MPI task
+Loaded 1 plugins from C:\Users\Ikuki_Kanade\AppData\Local\LAMMPS 64-bit 2Apr2025 with Python\plugins
+# Uniaxial Tensile Test for Kremer-Grest Polymer Glass
+# T=0.1, P=0.0, Strain rate = 0.001/tau
+
+# --- 1. Initialization ---
+units           lj
+dimension       3
+boundary        p p p
+atom_style      molecular
+neighbor        0.3 bin
+neigh_modify    delay 0 every 1 check yes
+
+# --- 2. Read Glass State ---
+read_restart    glass_state.restart
+Reading restart file ...
+ERROR on proc 0: Cannot open restart file glass_state.restart: No such file or directory (src/read_restart.cpp:104)

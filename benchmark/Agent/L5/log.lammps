@@ -1,0 +1,16 @@
+LAMMPS (2 Apr 2025)
+OMP_NUM_THREADS environment is not set. Defaulting to 1 thread. (src/comm.cpp:99)
+  using 1 OpenMP thread(s) per MPI task
+Loaded 1 plugins from C:\Users\Ikuki_Kanade\AppData\Local\LAMMPS 64-bit 2Apr2025 with Python\plugins
+# Reactive Curing of Epoxy/Rubber Network
+# Dynamic bond creation simulation
+# System: 90% Precursor (Type 1) + 10% Crosslinker (Type 2)
+
+# ==================== 1. INITIALIZATION ====================
+units           lj
+dimension       3
+boundary        p p p
+atom_style      molecular
+newton          bond off  # Required for bond breaking/creation
+ERROR: Expected boolean parameter instead of 'bond' in input script or data file (src/input.cpp:1680)
+Last input line: newton bond off # Required for bond breaking/creation

@@ -1,0 +1,6 @@
+* text=auto
+*.py text=auto
+*.json text=auto
+*.yml text=auto
+*.yaml text=auto
+*.md text=auto

@@ -1,0 +1,101 @@
+# LAMMPS input script for block copolymer phase separation
+# System: Symmetric A-B diblock copolymer (N=40, 200 chains)
+# Goal: Microphase separation driven by Flory-Huggins chi parameter
+
+# --- 1. Initialization ---
+units           lj
+dimension       3
+boundary        p p p
+atom_style      molecular
+neighbor        0.3 bin
+neigh_modify    delay 5 every 1
+
+# --- 2. Read data file ---
+read_data       bcp.data
+
+# --- 3. Force field setup ---
+# Bond potential: FENE
+bond_style      fene
+bond_coeff      1 30.0 1.5 1.0 1.0
+
+# Pair potential: LJ with different interactions for phase separation
+# epsilon_AA = epsilon_BB = 1.0 (attractive)
+# epsilon_AB = 0.5 (weak attraction) to drive phase separation
+pair_style      lj/cut 2.5
+pair_modify     shift yes
+
+# Pair coefficients
+# Type 1 - Type 1 (A-A): epsilon=1.0, sigma=1.0, cutoff=2.5
+pair_coeff      1 1 1.0 1.0 2.5
+
+# Type 2 - Type 2 (B-B): epsilon=1.0, sigma=1.0, cutoff=2.5
+pair_coeff      2 2 1.0 1.0 2.5
+
+# Type 1 - Type 2 (A-B): epsilon=0.5, sigma=1.0, cutoff=2.5
+# This creates effective chi parameter for phase separation
+pair_coeff      1 2 0.5 1.0 2.5
+
+# --- 4. Special bonds ---
+# For bead-spring model, ignore LJ between bonded neighbors
+special_bonds   lj 0.0 1.0 1.0
+
+# --- 5. Energy minimization ---
+# First minimization to remove bad contacts
+thermo          100
+thermo_style    custom step pe ke etotal temp press density
+minimize        1.0e-4 1.0e-6 1000 10000
+
+# --- 6. Velocity initialization ---
+reset_timestep  0
+timestep        0.005
+velocity        all create 1.0 12345 dist gaussian
+
+# --- 7. Equilibration ---
+# Stage 1: NVT at high temperature to relax chains
+fix             1 all nvt temp 1.0 1.0 0.1
+thermo          1000
+run             20000
+unfix           1
+
+# Stage 2: NPT to reach target density
+fix             2 all npt temp 1.0 1.0 0.1 iso 1.0 1.0 1.0
+thermo          1000
+run             20000
+unfix           2
+
+# --- 8. Production run for phase separation ---
+# Run at constant temperature to observe domain formation
+fix             3 all nvt temp 1.0 1.0 0.1
+
+# Compute for monitoring phase separation
+# Compute radius of gyration for each chain
+compute         rgyr all gyration
+variable        rg equal c_rgyr
+
+# Compute composition profile
+compute         comp all chunk/atom molecule
+compute         compA all property/chunk comp atom type 1
+compute         compB all property/chunk comp atom type 2
+variable        fracA equal c_compA/(c_compA+c_compB)
+
+# Monitor phase separation using cluster analysis
+compute         clusters all cluster/atom 1.5
+compute         nclusters all reduce max c_clusters
+variable        nclust equal c_nclusters
+
+# Thermo output
+thermo_style    custom step temp press density v_rg v_fracA v_nclust
+thermo          1000
+
+# Dump trajectory for visualization
+dump            1 all custom 5000 dump.lammpstrj id mol type x y z
+dump_modify     1 sort id
+
+# Run simulation for phase separation
+run             50000
+
+# --- 9. Save final configuration ---
+write_data      final_phase_sep.data
+write_restart   final_phase_sep.restart
+
+print "Phase separation simulation completed!"

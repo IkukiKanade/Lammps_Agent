@@ -1,0 +1,74 @@
+# Uniaxial Tensile Test for Kremer-Grest Polymer Glass
+# T=0.1, P=0.0, Strain rate = 0.001/tau
+
+# --- 1. Initialization ---
+units           lj
+dimension       3
+boundary        p p p
+atom_style      molecular
+neighbor        0.3 bin
+neigh_modify    delay 0 every 1 check yes
+
+# --- 2. Read Glass State ---
+read_restart    glass_state.restart
+
+# --- 3. Force Field Setup ---
+pair_style      lj/cut 2.5
+pair_coeff      1 1 1.0 1.0 2.5
+
+bond_style      fene
+bond_coeff      1 30.0 1.5 1.0 1.0
+
+special_bonds   fene
+
+# --- 4. Initialize Temperature ---
+timestep        0.005
+velocity        all create 0.1 54321 dist gaussian
+
+# --- 5. Define Strain and Stress Variables ---
+# Engineering strain: epsilon = (L - L0)/L0
+variable        L0 equal lx
+variable        Strain equal (lx - v_L0)/v_L0
+
+# True stress: sigma = -Pxx (LAMMPS pressure is negative stress)
+variable        Stress equal -pxx
+
+# Strain rate: 0.001/tau
+variable        strain_rate equal 0.001
+variable        dt equal dt
+variable        rate equal v_strain_rate*v_dt
+
+# --- 6. Setup Deformation ---
+# Uniaxial tension in x-direction with Poisson contraction in y,z
+# fix deform: strain x at constant rate
+# fix npt: zero pressure in y,z directions, allowing contraction
+
+fix             1 all deform 1 x erate ${rate} remap x
+
+# Anisotropic NPT for y,z directions at P=0
+# x-direction fixed (controlled by deform), y,z free at P=0
+fix             2 all npt temp 0.1 0.1 0.1 y 0.0 0.0 1.0 z 0.0 0.0 1.0 couple none
+
+# --- 7. Output Settings ---
+thermo_style    custom step temp press pxx pyy pzz lx ly lz vol density v_Strain v_Stress
+thermo          1000
+
+# Dump trajectory for visualization
+dump            1 all custom 5000 tensile_traj.lammpstrj id mol type x y z ix iy iz
+dump_modify     1 sort id
+
+# File output for stress-strain curve
+fix             3 all print 100 "${Strain} ${Stress}" file stress_strain.txt title "# Strain Stress"
+
+# --- 8. Run Tensile Test ---
+# Run until strain = 1.0 (100% elongation) or 200000 steps
+variable        max_strain equal 1.0
+run             200000 upto
+
+# --- 9. Final Output ---
+write_data      tensile_final.data
+write_restart   tensile_final.restart
+
+print "Tensile test completed!"
+print "Final strain: ${Strain}"
+print "Final stress: ${Stress}"

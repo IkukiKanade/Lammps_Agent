@@ -1,0 +1,156 @@
+# Reactive Curing of Epoxy/Rubber Network
+# Dynamic bond creation simulation
+# System: 90% Precursor (Type 1) + 10% Crosslinker (Type 2)
+
+# ==================== 1. INITIALIZATION ====================
+units           lj
+dimension       3
+boundary        p p p
+atom_style      molecular
+newton          bond off  # Required for bond breaking/creation
+
+# ==================== 2. READ DATA ====================
+read_data       curing_init.data
+
+# ==================== 3. FORCE FIELD SETUP ====================
+# Pair interactions (LJ potential)
+pair_style      lj/cut 2.5
+pair_coeff      1 1 1.0 1.0 2.5    # Precursor-Precursor
+pair_coeff      1 2 1.0 1.0 2.5    # Precursor-Crosslinker
+pair_coeff      2 2 1.0 1.0 2.5    # Crosslinker-Crosslinker
+
+# Bond style (harmonic)
+bond_style      harmonic
+bond_coeff      1 100.0 1.0        # Initial bonds in precursors
+
+# Special bonds (important for bond creation)
+special_bonds   lj 0.0 1.0 1.0
+
+# Neighbor settings
+neighbor        0.3 bin
+neigh_modify    delay 0 every 1 check yes
+
+# ==================== 4. INITIAL MINIMIZATION ====================
+thermo          100
+thermo_style    custom step temp pe ke etotal press density
+minimize        1.0e-4 1.0e-6 1000 10000
+
+# ==================== 5. INITIAL EQUILIBRATION ====================
+reset_timestep  0
+timestep        0.005
+
+# Initialize velocities
+velocity        all create 1.0 12345 dist gaussian
+
+# Short NVT equilibration
+fix             1 all nvt temp 1.0 1.0 0.1
+thermo          500
+run             5000
+unfix           1
+
+# ==================== 6. REACTION-RELAXATION CYCLES ====================
+# Critical: React -> Minimize -> Relax cycles to avoid stress accumulation
+
+variable        nloop equal 20          # Number of reaction cycles
+variable        rsteps equal 100        # Steps per reaction phase
+variable        msteps equal 1000       # Steps per minimization
+variable        esteps equal 2000       # Steps per equilibration
+
+# Reaction cutoff (1.3 sigma as requested)
+variable        rc equal 1.3
+
+# Maximum bonds per atom
+variable        maxb1 equal 4           # Max bonds for Type 1 (precursor)
+variable        maxb2 equal 4           # Max bonds for Type 2 (crosslinker)
+
+# Create group for reactive atoms
+group           precursor type 1
+group           crosslinker type 2
+
+# Initialize bond creation statistics
+variable        nbonds equal nbonds
+
+print "Starting reaction-relaxation cycles..."
+print "Total cycles: ${nloop}"
+
+# Main reaction loop
+label           loop_start
+variable        i loop ${nloop}
+
+# --- REACTION PHASE ---
+print "Cycle $i: Reaction phase"
+
+# Create bonds between Type 1 and Type 2 atoms
+# Only create bonds between different molecule IDs
+fix             bondcreate all bond/create 1 ${rc} ${rsteps} prob 0.1 &
+                seed 54321 type 1 2 max ${maxb1} &
+                mol off  # Allow inter-molecular bonding
+
+# Run reaction phase
+run             ${rsteps}
+unfix           bondcreate
+
+# Check bond statistics
+variable        bonds_created equal count(bonds)
+print "Bonds created in this cycle: $(bonds_created)"
+
+# --- MINIMIZATION PHASE ---
+print "Cycle $i: Energy minimization"
+minimize        1.0e-4 1.0e-6 1000 ${msteps}
+
+# --- RELAXATION PHASE ---
+print "Cycle $i: Relaxation (NVT)"
+fix             relax all nvt temp 1.0 1.0 0.1
+run             ${esteps}
+unfix           relax
+
+# Update loop
+next            i
+jump            SELF loop_start
+
+# ==================== 7. FINAL EQUILIBRATION ====================
+print "All reaction cycles completed. Starting final equilibration."
+
+# Reset thermostat
+reset_timestep  0
+
+# Final NPT equilibration to relax density
+fix             final_npt all npt temp 1.0 1.0 0.1 iso 1.0 1.0 1.0
+thermo_style    custom step temp press density vol ebond epair etotal
+thermo          1000
+
+# Production run
+run             20000
+unfix           final_npt
+
+# ==================== 8. ANALYSIS AND OUTPUT ====================
+# Compute network properties
+compute         cl all cluster/atom
+compute         nc all reduce sum c_cl
+variable        percolation equal c_nc/atoms
+
+# Bond statistics
+variable        total_bonds equal nbonds
+variable        bonds_per_atom equal v_total_bonds/atoms
+
+print "========================================"
+print "CURING SIMULATION COMPLETED"
+print "========================================"
+print "Total bonds in system: ${total_bonds}"
+print "Bonds per atom: ${bonds_per_atom}"
+print "Percolation fraction: ${percolation}"
+print "========================================"
+
+# Dump final configuration
+dump            1 all custom 1000 curing_final.lammpstrj &
+                id mol type x y z ix iy iz
+dump_modify     1 sort id
+
+run             5000
+
+# Write final data file
+write_data      curing_final.data
+write_restart   curing_final.restart
+
+print "Final configuration saved to curing_final.data"
+print "Simulation completed successfully!"

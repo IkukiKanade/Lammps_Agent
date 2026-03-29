@@ -1,0 +1,64 @@
+# Polymer Melt Equilibration - Kremer-Grest Model
+# 100 chains, 50 beads per chain, density = 0.85
+
+# ========== 初始化 ==========
+units lj
+atom_style full
+boundary p p p
+neighbor 0.4 bin
+neigh_modify every 1 delay 0 check yes
+
+# ========== 读取初始构型 ==========
+read_data melt.data
+
+# ========== 力场设置 ==========
+# 质量
+mass 1 1.0
+
+# 键相互作用 - FENE
+bond_style fene
+bond_coeff 1 30.0 1.5 1.0 1.0
+
+# 对相互作用 - Lennard-Jones
+pair_style lj/cut 2.5
+pair_coeff 1 1 1.0 1.0 2.5
+pair_modify shift yes
+
+# ========== 能量最小化 ==========
+print "=== Starting Energy Minimization ==="
+thermo 10
+thermo_style custom step etotal pe ke temp press vol density
+min_style cg
+minimize 1.0e-6 1.0e-8 1000 10000
+
+# ========== 设置初始速度 ==========
+velocity all create 1.0 12345 rot yes dist gaussian
+
+# ========== NVT平衡 ==========
+print "=== Starting NVT Equilibration ==="
+
+# 设置积分参数
+timestep 0.005
+thermo 100
+thermo_style custom step temp press pe ke etotal density vol
+
+# Langevin thermostat (NVT)
+fix 1 all nve
+fix 2 all langevin 1.0 1.0 1.0 12345
+fix 3 all enforce2d  # 如果是2D模拟则使用，3D则删除此行
+
+# 输出轨迹文件（可选）
+dump 1 all atom 1000 equil.dump
+dump_modify 1 sort id
+
+# 运行NVT模拟
+run 10000
+
+# ========== 输出最终状态 ==========
+write_data equilibrated.data
+write_restart equil.restart
+
+print "=== Equilibration Completed ==="
+print "Final temperature: $(temp)"
+print "Final pressure: $(press)"
+print "Final density: $(density)"

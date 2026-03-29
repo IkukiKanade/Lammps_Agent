@@ -1,0 +1,22 @@
+LAMMPS (2 Apr 2025)
+OMP_NUM_THREADS environment is not set. Defaulting to 1 thread. (src/comm.cpp:99)
+  using 1 OpenMP thread(s) per MPI task
+Loaded 1 plugins from C:\Users\Ikuki_Kanade\AppData\Local\LAMMPS 64-bit 2Apr2025 with Python\plugins
+# phase_sep.in - A-B双嵌段共聚物微相分离模拟
+
+# ================ 初始化 ================
+units           lj
+atom_style      molecular
+boundary        p p p
+neighbor        2.0 bin
+neigh_modify    delay 5 every 1 check yes
+
+# ================ 读取初始结构 ================
+read_data       bcp.data
+Reading data file ...
+  orthogonal box = (0 0 0) to (50 50 50)
+  1 by 1 by 1 MPI processor grid
+  reading atoms ...
+ERROR: Incorrect format in Atoms section of data file: 1 1 1 0.0 2.500000 2.500000 2.500000
+For more information see https://docs.lammps.org/err0002 (src/atom.cpp:1093)
+Last input line: read_data bcp.data

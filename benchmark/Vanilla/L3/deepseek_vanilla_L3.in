@@ -1,0 +1,89 @@
+# LAMMPS Input Script for Polymer Glass Transition Temperature Calculation
+# Kremer-Grest model: 100 chains of 50 beads each (N=5,000)
+# Cooling from T=1.0 to T=0.1
+
+# ============ 1. 初始化设置 ============
+units lj
+atom_style molecular
+boundary p p p
+neighbor 0.3 bin
+neigh_modify every 1 delay 0 check yes
+
+# ============ 2. 创建体系 ============
+# 方法1: 如果有已平衡的data文件，使用read_data
+# read_data equilibrated_melt.data
+
+# 方法2: 从头创建体系
+lattice fcc 0.85
+region box block 0 15 0 15 0 15
+create_box 1 box bond/types 1 extra/bond/per/atom 2 extra/special/per/atom 10
+
+# 创建高分子链
+molecule polymer molecule.id  # 需要molecule文件
+create_atoms 0 random 5000 123456 box mol polymer 100 overlap 1.33
+# 注：需要准备molecule文件"molecule.id"定义50个beads的链结构
+
+# ============ 3. 力场设置 ============
+# FENE键合势
+bond_style fene
+bond_coeff 1 30.0 1.5 1.0 1.0
+
+# LJ非键合势 (截断半径2.5σ)
+pair_style lj/cut 2.5
+pair_coeff 1 1 1.0 1.0 2.5
+
+# 特殊邻接排除
+special_bonds lj 0.0 1.0 1.0
+
+# ============ 4. 体系设置 ============
+mass 1 1.0
+velocity all create 1.0 12345 rot yes dist gaussian
+
+# ============ 5. 高温平衡 (T=1.0) ============
+reset_timestep 0
+timestep 0.005
+
+# NVT平衡 - 弛豫键合
+fix 1 all nvt temp 1.0 1.0 0.1
+thermo 100
+thermo_style custom step temp density vol press pe ke etotal
+run 2000
+unfix 1
+
+# NPT平衡 - 达到目标密度
+fix 1 all npt temp 1.0 1.0 0.1 iso 0.0 0.0 1.0
+run 3000
+unfix 1
+
+# ============ 6. 降温过程 (关键步骤) ============
+# 设置降温速率: 从T=1.0到T=0.1
+variable Tstart equal 1.0
+variable Tstop equal 0.1
+variable cooling_steps equal 50000  # 冷却步数
+variable temp equal v_Tstart-(v_Tstart-v_Tstop)*step/${cooling_steps}
+
+# NPT降温模拟
+fix cool all npt temp ${Tstart} ${Tstop} 0.1 iso 0.0 0.0 1.0  # 零压条件
+# 或者使用固定压力: fix cool all npt temp ${Tstart} ${Tstop} 0.1 iso 1.0 1.0 1.0
+
+# 数据记录设置
+thermo 100
+thermo_style custom step temp density vol press lx ly lz pe
+
+# 输出降温曲线到文件
+fix print_all all print 100 "$(step) $(temp) $(density) $(vol) $(press)" &
+           file cooling_curve.txt title "# Step Temp Density Volume Pressure"
+
+# 运行降温模拟
+run 50000
+
+# ============ 7. 可选: 分析运行 ============
+# 在降温后可以运行分析步骤
+# 计算均方位移、RDF等
+unfix cool
+unfix print_all
+
+# ============ 8. 结束 ============
+write_data final_state.data
+print "模拟完成！降温曲线已保存到 cooling_curve.txt"
+print "使用后处理脚本分析 Tg"

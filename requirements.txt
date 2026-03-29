@@ -1,0 +1,6 @@
+pyautogen>=0.2.0
+python-dotenv
+openai
+chromadb
+autogen
+sentence_transformers

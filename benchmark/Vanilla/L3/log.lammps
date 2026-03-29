@@ -1,0 +1,33 @@
+LAMMPS (2 Apr 2025)
+OMP_NUM_THREADS environment is not set. Defaulting to 1 thread. (src/comm.cpp:99)
+  using 1 OpenMP thread(s) per MPI task
+Loaded 1 plugins from C:\Users\Ikuki_Kanade\AppData\Local\LAMMPS 64-bit 2Apr2025 with Python\plugins
+# LAMMPS Input Script for Polymer Glass Transition Temperature Calculation
+# Kremer-Grest model: 100 chains of 50 beads each (N=5,000)
+# Cooling from T=1.0 to T=0.1
+
+# ============ 1. 初始化设置 ============
+units lj
+atom_style molecular
+boundary p p p
+neighbor 0.3 bin
+neigh_modify every 1 delay 0 check yes
+
+# ============ 2. 创建体系 ============
+# 方法1: 如果有已平衡的data文件，使用read_data
+# read_data equilibrated_melt.data
+
+# 方法2: 从头创建体系
+lattice fcc 0.85
+Lattice spacing in x,y,z = 1.6757672 1.6757672 1.6757672
+region box block 0 15 0 15 0 15
+create_box 1 box bond/types 1 extra/bond/per/atom 2 extra/special/per/atom 10
+Created orthogonal box = (0 0 0) to (25.136508 25.136508 25.136508)
+  1 by 1 by 1 MPI processor grid
+
+# 创建高分子链
+molecule polymer molecule.id  # 需要molecule文件
+ERROR on proc 0: Cannot open molecule file molecule.id: No such file or directory (src/molecule.cpp:150)
+Last input line: molecule polymer molecule.id # 需要molecule文件
+--> parsed line: molecule polymer molecule.id 
+                                  ^^^^^^^^^^^

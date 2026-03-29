@@ -1,0 +1,227 @@
+LAMMPS (2 Apr 2025)
+OMP_NUM_THREADS environment is not set. Defaulting to 1 thread. (src/comm.cpp:99)
+  using 1 OpenMP thread(s) per MPI task
+Loaded 1 plugins from C:\Users\Ikuki_Kanade\AppData\Local\LAMMPS 64-bit 2Apr2025 with Python\plugins
+# LAMMPS input script for block copolymer phase separation
+# System: Symmetric A-B diblock copolymer (N=40, 200 chains)
+# Goal: Microphase separation driven by Flory-Huggins chi parameter
+
+# --- 1. Initialization ---
+units           lj
+dimension       3
+boundary        p p p
+atom_style      molecular
+neighbor        0.3 bin
+neigh_modify    delay 5 every 1
+
+# --- 2. Read data file ---
+read_data       bcp.data
+Reading data file ...
+  orthogonal box = (0 0 0) to (30 30 30)
+  1 by 1 by 1 MPI processor grid
+  reading atoms ...
+  8000 atoms
+  scanning bonds ...
+  1 = max bonds/atom
+  orthogonal box = (0 0 0) to (30 30 30)
+  1 by 1 by 1 MPI processor grid
+  reading bonds ...
+  7800 bonds
+Finding 1-2 1-3 1-4 neighbors ...
+  special bond factors lj:    0        0        0       
+  special bond factors coul:  0        0        0       
+     2 = max # of 1-2 neighbors
+     2 = max # of 1-3 neighbors
+     4 = max # of 1-4 neighbors
+     6 = max # of special neighbors
+  special bonds CPU = 0.004 seconds
+  read_data CPU = 0.129 seconds
+
+# --- 3. Force field setup ---
+# Bond potential: FENE
+bond_style      fene
+bond_coeff      1 30.0 1.5 1.0 1.0
+
+# Pair potential: LJ with different interactions for phase separation
+# epsilon_AA = epsilon_BB = 1.0 (attractive)
+# epsilon_AB = 0.5 (weak attraction) to drive phase separation
+pair_style      lj/cut 2.5
+pair_modify     shift yes
+
+# Pair coefficients
+# Type 1 - Type 1 (A-A): epsilon=1.0, sigma=1.0, cutoff=2.5
+pair_coeff      1 1 1.0 1.0 2.5
+
+# Type 2 - Type 2 (B-B): epsilon=1.0, sigma=1.0, cutoff=2.5
+pair_coeff      2 2 1.0 1.0 2.5
+
+# Type 1 - Type 2 (A-B): epsilon=0.5, sigma=1.0, cutoff=2.5
+# This creates effective chi parameter for phase separation
+pair_coeff      1 2 0.5 1.0 2.5
+
+# --- 4. Special bonds ---
+# For bead-spring model, ignore LJ between bonded neighbors
+special_bonds   lj 0.0 1.0 1.0
+Finding 1-2 1-3 1-4 neighbors ...
+  special bond factors lj:    0        1        1       
+  special bond factors coul:  0        0        0       
+     2 = max # of 1-2 neighbors
+     2 = max # of 1-3 neighbors
+     4 = max # of 1-4 neighbors
+     6 = max # of special neighbors
+  special bonds CPU = 0.004 seconds
+
+# --- 5. Energy minimization ---
+# First minimization to remove bad contacts
+thermo          100
+thermo_style    custom step pe ke etotal temp press density
+minimize 0.0 0.0 1 1
+Switching to 'neigh_modify every 1 delay 0 check yes' setting during minimization
+Generated 0 of 1 mixed pair_coeff terms from geometric mixing rule
+Neighbor list info ...
+  update: every = 1 steps, delay = 0 steps, check = yes
+  max neighbors/atom: 2000, page size: 100000
+  master list distance cutoff = 2.8
+  ghost atom cutoff = 2.8
+  binsize = 1.4, bins = 22 22 22
+  1 neighbor lists, perpetual/occasional/extra = 1 0 0
+  (1) pair lj/cut, perpetual
+      attributes: half, newton on
+      pair build: half/bin/newton
+      stencil: half/bin/3d
+      bin: standard
+Per MPI rank memory allocation (min/avg/max) = 8.202 | 8.202 | 8.202 Mbytes
+   Step         PotEng         KinEng         TotEng          Temp          Press         Density    
+         0   4.6231758e+19  0              4.6231758e+19  0              5.4793194e+19  0.2962963    
+         1   1.3483087e+18  0              1.3483087e+18  0              1.5979955e+18  0.2962963    
+Loop time of 0.047862 on 1 procs for 1 steps with 8000 atoms
+
+97.9% CPU use with 1 MPI tasks x 1 OpenMP threads
+
+Minimization stats:
+  Stopping criterion = max force evaluations
+  Energy initial, next-to-last, final = 
+    4.62317576779985e+19 4.62317576779985e+19 1.34830873608442e+18
+  Force two-norm initial, final = 4.2825561e+26 6.5625596e+24
+  Force max component initial, final = 2.9134213e+26 3.3852137e+24
+  Final line search alpha, max atom move = 2.1452441e-29 7.2621098e-05
+  Iterations, force evaluations = 1 6
+
+MPI task timing breakdown:
+Section |  min time  |  avg time  |  max time  |%varavg| %total
+---------------------------------------------------------------
+Pair    | 0.040492   | 0.040492   | 0.040492   |   0.0 | 84.60
+Bond    | 0.006328   | 0.006328   | 0.006328   |   0.0 | 13.22
+Neigh   | 0          | 0          | 0          |   0.0 |  0.00
+Comm    | 0.000135   | 0.000135   | 0.000135   |   0.0 |  0.28
+Output  | 0          | 0          | 0          |   0.0 |  0.00
+Modify  | 0          | 0          | 0          |   0.0 |  0.00
+Other   |            | 0.000907   |            |       |  1.90
+
+Nlocal:           8000 ave        8000 max        8000 min
+Histogram: 1 0 0 0 0 0 0 0 0 0
+Nghost:           2615 ave        2615 max        2615 min
+Histogram: 1 0 0 0 0 0 0 0 0 0
+Neighs:         189562 ave      189562 max      189562 min
+Histogram: 1 0 0 0 0 0 0 0 0 0
+
+Total # of neighbors = 189562
+Ave neighs/atom = 23.69525
+Ave special neighs/atom = 5.7
+Neighbor list builds = 0
+Dangerous builds = 0
+
+# --- 6. Velocity initialization ---
+reset_timestep  0
+timestep        0.005
+velocity        all create 1.0 12345 dist gaussian
+
+# --- 7. Equilibration ---
+# Stage 1: NVT at high temperature to relax chains
+fix             1 all nvt temp 1.0 1.0 0.1
+thermo          1000
+run 0
+Generated 0 of 1 mixed pair_coeff terms from geometric mixing rule
+Per MPI rank memory allocation (min/avg/max) = 7.077 | 7.077 | 7.077 Mbytes
+   Step         PotEng         KinEng         TotEng          Temp          Press         Density    
+         0   1.3483087e+18  1.4998125      1.3483087e+18  1              1.5979955e+18  0.2962963    
+Loop time of 2e-06 on 1 procs for 0 steps with 8000 atoms
+
+0.0% CPU use with 1 MPI tasks x 1 OpenMP threads
+
+MPI task timing breakdown:
+Section |  min time  |  avg time  |  max time  |%varavg| %total
+---------------------------------------------------------------
+Pair    | 0          | 0          | 0          |   0.0 |  0.00
+Bond    | 0          | 0          | 0          |   0.0 |  0.00
+Neigh   | 0          | 0          | 0          |   0.0 |  0.00
+Comm    | 0          | 0          | 0          |   0.0 |  0.00
+Output  | 0          | 0          | 0          |   0.0 |  0.00
+Modify  | 0          | 0          | 0          |   0.0 |  0.00
+Other   |            | 2e-06      |            |       |100.00
+
+Nlocal:           8000 ave        8000 max        8000 min
+Histogram: 1 0 0 0 0 0 0 0 0 0
+Nghost:           2615 ave        2615 max        2615 min
+Histogram: 1 0 0 0 0 0 0 0 0 0
+Neighs:         189562 ave      189562 max      189562 min
+Histogram: 1 0 0 0 0 0 0 0 0 0
+
+Total # of neighbors = 189562
+Ave neighs/atom = 23.69525
+Ave special neighs/atom = 5.7
+Neighbor list builds = 0
+Dangerous builds = 0
+unfix           1
+
+# Stage 2: NPT to reach target density
+fix             2 all npt temp 1.0 1.0 0.1 iso 1.0 1.0 1.0
+thermo          1000
+run 0
+Generated 0 of 1 mixed pair_coeff terms from geometric mixing rule
+Per MPI rank memory allocation (min/avg/max) = 7.077 | 7.077 | 7.077 Mbytes
+   Step         PotEng         KinEng         TotEng          Temp          Press         Density    
+         0   1.3483087e+18  1.4998125      1.3483087e+18  1              1.5979955e+18  0.2962963    
+Loop time of 1e-06 on 1 procs for 0 steps with 8000 atoms
+
+0.0% CPU use with 1 MPI tasks x 1 OpenMP threads
+
+MPI task timing breakdown:
+Section |  min time  |  avg time  |  max time  |%varavg| %total
+---------------------------------------------------------------
+Pair    | 0          | 0          | 0          |   0.0 |  0.00
+Bond    | 0          | 0          | 0          |   0.0 |  0.00
+Neigh   | 0          | 0          | 0          |   0.0 |  0.00
+Comm    | 0          | 0          | 0          |   0.0 |  0.00
+Output  | 0          | 0          | 0          |   0.0 |  0.00
+Modify  | 0          | 0          | 0          |   0.0 |  0.00
+Other   |            | 1e-06      |            |       |100.00
+
+Nlocal:           8000 ave        8000 max        8000 min
+Histogram: 1 0 0 0 0 0 0 0 0 0
+Nghost:           2615 ave        2615 max        2615 min
+Histogram: 1 0 0 0 0 0 0 0 0 0
+Neighs:         189562 ave      189562 max      189562 min
+Histogram: 1 0 0 0 0 0 0 0 0 0
+
+Total # of neighbors = 189562
+Ave neighs/atom = 23.69525
+Ave special neighs/atom = 5.7
+Neighbor list builds = 0
+Dangerous builds = 0
+unfix           2
+
+# --- 8. Production run for phase separation ---
+# Run at constant temperature to observe domain formation
+fix             3 all nvt temp 1.0 1.0 0.1
+
+# Compute for monitoring phase separation
+# Compute radius of gyration for each chain
+compute         rgyr all gyration
+variable        rg equal c_rgyr
+
+# Compute composition profile
+compute         comp all chunk/atom molecule
+compute         compA all property/chunk comp atom type 1
+ERROR: Unkown keyword atom in compute property/chunk command (src/compute_property_chunk.cpp:64)
+Last input line: compute compA all property/chunk comp atom type 1

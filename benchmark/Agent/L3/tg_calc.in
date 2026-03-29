@@ -1,0 +1,66 @@
+# LAMMPS input script for Tg calculation via cooling ramp
+# System: 100 chains x 50 beads (Kremer-Grest model)
+# Cooling from T=1.0 to T=0.1
+
+# --- 1. Initialization ---
+units           lj
+dimension       3
+boundary        p p p
+atom_style      molecular
+neighbor        0.3 bin
+neigh_modify    delay 5 every 1
+
+# --- 2. Read Data File ---
+read_data       polymer_melt.data
+
+# --- 3. Force Field Setup ---
+pair_style      lj/cut 2.5
+pair_coeff      1 1 1.0 1.0 2.5
+
+bond_style      fene
+bond_coeff      1 30.0 1.5 1.0 1.0
+
+special_bonds   fene
+
+# --- 4. Initial High-Temperature Equilibration ---
+reset_timestep  0
+timestep        0.005
+
+velocity        all create 1.0 12345 dist gaussian
+
+fix             1 all nvt temp 1.0 1.0 0.5
+thermo          100
+thermo_style    custom step temp press density vol
+run             5000
+unfix           1
+
+# --- 5. Cooling Ramp (NPT) ---
+# Linear cooling from T=1.0 to T=0.1 over 50,000 steps
+reset_timestep  0
+timestep        0.005
+
+# Define cooling schedule
+variable        t_start equal 1.0
+variable        t_stop  equal 0.1
+variable        t_ramp  equal "v_t_start + (v_t_stop-v_t_start)*elapsed/50000"
+
+# NPT ensemble with cooling
+fix             2 all npt temp ${t_start} ${t_stop} 0.5 iso 0.0 0.0 5.0
+fix_modify      2 temp v_t_ramp
+
+# Output for Tg analysis
+thermo          100
+thermo_style    custom step temp press density vol
+thermo_modify   flush yes
+
+# Write cooling curve data to file
+fix             print all print 100 "$(step) $(temp) $(density) $(vol)" file cooling_curve.txt title "# Step Temperature Density Volume"
+
+run             50000
+
+# --- 6. Final Configuration ---
+write_data      final_cooled.data
+write_restart   final_cooled.restart
+
+print "Cooling ramp completed. Data saved to cooling_curve.txt"
+print "Use Python script to analyze Tg from density vs temperature curve"

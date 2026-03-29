@@ -1,0 +1,150 @@
+# ============================================
+# Uniaxial Tensile Test for Kremer-Grest Polymer
+# System: 100 chains x 50 beads = 5000 atoms
+# ============================================
+
+# =============== 初始化 ===============
+units lj
+atom_style bond
+boundary p p p
+dimension 3
+neighbor 0.3 bin
+neigh_modify every 1 delay 5 check yes
+
+# =============== 创建初始熔体 ===============
+# 如果没有数据文件，创建随机熔体
+if (!(exists("polymer_melt.data"))) then {
+    print "Creating initial polymer melt..."
+    
+    # 创建盒子
+    region box block -15 15 -15 15 -15 15
+    create_box 3 box bond/types 1
+    
+    # 创建100条链，每条50个beads
+    molecule linear molecule.txt
+    create_atoms 0 random 100 12345 box mol linear 100
+    
+    # 设置质量
+    mass 1 1.0
+    mass 2 1.0
+    mass 3 1.0
+    
+    # 写入检查点（可选）
+    write_data polymer_melt_initial.data
+}
+
+# =============== 读取/创建原子 ===============
+read_data polymer_melt.data
+# 或使用：read_data polymer_melt_initial.data
+
+# =============== 力场参数 ===============
+# FENE 键势能
+bond_style fene
+bond_coeff 1 30.0 1.5 1.0 1.0
+
+# Lennard-Jones 非键相互作用
+pair_style lj/cut 2.5
+pair_coeff * * 1.0 1.0 2.5
+pair_modify shift yes
+
+# 特殊键设置（排除1-2, 1-3相互作用）
+special_bonds fene
+
+# =============== 阶段1: 熔体平衡 ===============
+print "========== PHASE 1: Melt equilibration =========="
+
+# 使用NVT系综，高温熔化
+velocity all create 1.0 12345 dist gaussian
+fix 1 all nvt temp 1.0 1.0 0.1
+thermo 100
+thermo_style custom step temp press vol density
+run 5000
+unfix 1
+
+# =============== 阶段2: 降温到玻璃态 ===============
+print "========== PHASE 2: Quenching to glassy state =========="
+
+# 缓慢降温到 T=0.1
+fix 2 all nvt temp 1.0 0.1 0.5
+thermo 100
+run 10000
+unfix 2
+
+# =============== 阶段3: 玻璃态平衡 ===============
+print "========== PHASE 3: Glassy state equilibration at T=0.1 =========="
+
+# 在 T=0.1 下平衡
+fix 3 all nvt temp 0.1 0.1 0.5
+thermo 100
+run 5000
+unfix 3
+
+# 在 P=0.0 下进一步平衡
+fix 4 all npt temp 0.1 0.1 0.5 iso 0.0 0.0 1.0
+thermo 100
+run 5000
+unfix 4
+
+# 保存平衡后的结构
+write_data polymer_equilibrated.data
+print "Equilibrated structure saved to polymer_equilibrated.data"
+
+# =============== 阶段4: 单轴拉伸测试 ===============
+print "========== PHASE 4: Uniaxial tensile test =========="
+
+# 保存拉伸前的状态
+write_restart tensile_initial.restart
+
+# 初始化速度
+velocity all create 0.1 54321 dist gaussian
+
+# 定义应变率
+variable strain_rate equal 0.001  # 工程应变速率 / tau
+variable dt equal 0.005          # 时间步长
+variable t_deform equal 1000.0   # 达到100%应变的总时间步数
+
+# 使用 fix deform 进行拉伸
+# 沿x方向拉伸，y和z方向允许泊松收缩
+fix deform_fix all deform 1 x erate ${strain_rate} units box remap x
+
+# 在横向(y,z)方向保持P=0，允许各向异性收缩
+fix npt_fix all npt temp 0.1 0.1 0.5 y 0.0 0.0 1.0 z 0.0 0.0 1.0 drag 0.2
+
+# 计算应力和应变
+variable L0 equal lx           # 初始盒子长度
+variable strain equal (lx-v_L0)/v_L0  # 工程应变
+variable pxx equal pxx         # 压力张量xx分量
+variable stress equal -v_pxx   # 真实应力 (σ_xx = -P_xx)
+
+# 输出设置
+thermo 100
+thermo_style custom step temp press pxx v_strain v_stress lx ly lz
+
+# 应力-应变数据输出
+fix stress_strain all print 100 "${strain} ${stress}" file stress_strain.txt title "Engineering_Strain True_Stress"
+
+# 运行拉伸模拟
+timestep ${dt}
+run ${t_deform}
+
+# =============== 清理和输出 ===============
+print "Tensile test completed!"
+print "Stress-strain data saved to stress_strain.txt"
+
+# 保存最终结构
+write_data tensile_final.data
+write_restart tensile_final.restart
+
+# =============== 后处理信息 ===============
+print ""
+print "=============================================="
+print "SIMULATION COMPLETED SUCCESSFULLY"
+print "=============================================="
+print "Initial system: 100 polymer chains × 50 beads"
+print "Final strain: ${strain}"
+print "Maximum stress: ${stress}"
+print "Data files generated:"
+print "1. stress_strain.txt - Stress vs Strain curve"
+print "2. tensile_final.data - Final configuration"
+print "3. tensile_final.restart - Restart file"
+print "=============================================="

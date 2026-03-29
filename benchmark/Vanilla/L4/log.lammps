@@ -1,0 +1,22 @@
+LAMMPS (2 Apr 2025)
+OMP_NUM_THREADS environment is not set. Defaulting to 1 thread. (src/comm.cpp:99)
+  using 1 OpenMP thread(s) per MPI task
+Loaded 1 plugins from C:\Users\Ikuki_Kanade\AppData\Local\LAMMPS 64-bit 2Apr2025 with Python\plugins
+# ============================================
+# Uniaxial Tensile Test for Kremer-Grest Polymer
+# System: 100 chains x 50 beads = 5000 atoms
+# ============================================
+
+# =============== 初始化 ===============
+units lj
+atom_style bond
+boundary p p p
+dimension 3
+neighbor 0.3 bin
+neigh_modify every 1 delay 5 check yes
+
+# =============== 创建初始熔体 ===============
+# 如果没有数据文件，创建随机熔体
+if (!(exists("polymer_melt.data"))) then {
+ERROR: Invalid Boolean syntax in if command (src/variable.cpp:5348)
+Last input line: (!(exists("polymer_melt.data")))

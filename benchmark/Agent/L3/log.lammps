@@ -1,0 +1,24 @@
+LAMMPS (2 Apr 2025)
+OMP_NUM_THREADS environment is not set. Defaulting to 1 thread. (src/comm.cpp:99)
+  using 1 OpenMP thread(s) per MPI task
+Loaded 1 plugins from C:\Users\Ikuki_Kanade\AppData\Local\LAMMPS 64-bit 2Apr2025 with Python\plugins
+# LAMMPS input script for Tg calculation via cooling ramp
+# System: 100 chains x 50 beads (Kremer-Grest model)
+# Cooling from T=1.0 to T=0.1
+
+# --- 1. Initialization ---
+units           lj
+dimension       3
+boundary        p p p
+atom_style      molecular
+neighbor        0.3 bin
+neigh_modify    delay 5 every 1
+
+# --- 2. Read Data File ---
+read_data       polymer_melt.data
+Reading data file ...
+  orthogonal box = (-10.830993 -10.830993 -10.830993) to (10.830993 10.830993 10.830993)
+  1 by 1 by 1 MPI processor grid
+  reading atoms ...
+ERROR: Unexpected end of data file (src/read_data.cpp:1532)
+Last input line: read_data polymer_melt.data

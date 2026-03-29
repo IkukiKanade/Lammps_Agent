@@ -1,0 +1,42 @@
+# LAMMPS input script for polymer melt equilibration
+# Kremer-Grest bead-spring model
+
+# --- Initialization ---
+units           lj
+dimension       3
+boundary        p p p
+atom_style      molecular
+neighbor        0.3 bin
+neigh_modify    delay 0 every 1 check yes
+
+# --- Read data file ---
+read_data       melt.data
+
+# --- Force field setup ---
+# Kremer-Grest FENE + LJ potential
+pair_style      lj/cut 2.5
+pair_coeff      1 1 1.0 1.0 2.5
+bond_style      fene
+bond_coeff      1 30.0 1.5 1.0 1.0
+special_bonds   lj 0.0 1.0 1.0
+
+# --- Energy minimization ---
+thermo          100
+thermo_style    custom step temp pe etotal press density
+minimize        1.0e-4 1.0e-6 1000 10000
+
+# --- Initialize velocities ---
+reset_timestep  0
+timestep        0.005
+velocity        all create 1.0 12345 dist gaussian
+
+# --- NVT equilibration (Langevin) ---
+fix             1 all langevin 1.0 1.0 0.1 12345
+fix             2 all nve
+thermo          100
+thermo_style    custom step temp press pe density
+run             10000
+
+# --- Output final configuration ---
+write_data      melt_equilibrated.data
+print "Simulation completed successfully!"

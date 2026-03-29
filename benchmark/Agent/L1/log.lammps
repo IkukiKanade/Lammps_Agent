@@ -1,0 +1,162 @@
+LAMMPS (2 Apr 2025)
+OMP_NUM_THREADS environment is not set. Defaulting to 1 thread. (src/comm.cpp:99)
+  using 1 OpenMP thread(s) per MPI task
+Loaded 1 plugins from C:\Users\Ikuki_Kanade\AppData\Local\LAMMPS 64-bit 2Apr2025 with Python\plugins
+# LAMMPS input script for polymer melt equilibration
+# Kremer-Grest bead-spring model
+
+# --- Initialization ---
+units           lj
+dimension       3
+boundary        p p p
+atom_style      molecular
+neighbor        0.3 bin
+neigh_modify    delay 0 every 1 check yes
+
+# --- Read data file ---
+read_data       melt.data
+Reading data file ...
+  orthogonal box = (0 0 0) to (18.051655 18.051655 18.051655)
+  1 by 1 by 1 MPI processor grid
+  reading atoms ...
+  5000 atoms
+  scanning bonds ...
+  1 = max bonds/atom
+  orthogonal box = (0 0 0) to (18.051655 18.051655 18.051655)
+  1 by 1 by 1 MPI processor grid
+  reading bonds ...
+  4900 bonds
+Finding 1-2 1-3 1-4 neighbors ...
+  special bond factors lj:    0        0        0       
+  special bond factors coul:  0        0        0       
+     2 = max # of 1-2 neighbors
+     2 = max # of 1-3 neighbors
+     4 = max # of 1-4 neighbors
+     6 = max # of special neighbors
+  special bonds CPU = 0.003 seconds
+  read_data CPU = 0.078 seconds
+
+# --- Force field setup ---
+# Kremer-Grest FENE + LJ potential
+pair_style      lj/cut 2.5
+pair_coeff      1 1 1.0 1.0 2.5
+bond_style      fene
+bond_coeff      1 30.0 1.5 1.0 1.0
+special_bonds   lj 0.0 1.0 1.0
+Finding 1-2 1-3 1-4 neighbors ...
+  special bond factors lj:    0        1        1       
+  special bond factors coul:  0        0        0       
+     2 = max # of 1-2 neighbors
+     2 = max # of 1-3 neighbors
+     4 = max # of 1-4 neighbors
+     6 = max # of special neighbors
+  special bonds CPU = 0.002 seconds
+
+# --- Energy minimization ---
+thermo          100
+thermo_style    custom step temp pe etotal press density
+minimize 0.0 0.0 1 1
+Generated 0 of 0 mixed pair_coeff terms from geometric mixing rule
+Neighbor list info ...
+  update: every = 1 steps, delay = 0 steps, check = yes
+  max neighbors/atom: 2000, page size: 100000
+  master list distance cutoff = 2.8
+  ghost atom cutoff = 2.8
+  binsize = 1.4, bins = 13 13 13
+  1 neighbor lists, perpetual/occasional/extra = 1 0 0
+  (1) pair lj/cut, perpetual
+      attributes: half, newton on
+      pair build: half/bin/newton
+      stencil: half/bin/3d
+      bin: standard
+Per MPI rank memory allocation (min/avg/max) = 8.584 | 8.584 | 8.584 Mbytes
+   Step          Temp          PotEng         TotEng         Press         Density    
+         0   0              7.7375733e+19  7.7375733e+19  2.6307749e+20  0.85000001   
+         1   0              3.8534174e+15  3.8534174e+15  1.3101619e+16  0.85000001   
+Loop time of 0.041822 on 1 procs for 1 steps with 5000 atoms
+
+74.7% CPU use with 1 MPI tasks x 1 OpenMP threads
+
+Minimization stats:
+  Stopping criterion = max force evaluations
+  Energy initial, next-to-last, final = 
+    7.73757330005192e+19 7.73757330005192e+19 3.85341739340216e+15
+  Force two-norm initial, final = 5.4038979e+26 9.2629038e+21
+  Force max component initial, final = 3.4465231e+26 4.0523479e+21
+  Final line search alpha, max atom move = 7.2536871e-29 2.9394464e-07
+  Iterations, force evaluations = 1 4
+
+MPI task timing breakdown:
+Section |  min time  |  avg time  |  max time  |%varavg| %total
+---------------------------------------------------------------
+Pair    | 0.038256   | 0.038256   | 0.038256   |   0.0 | 91.47
+Bond    | 0.002887   | 0.002887   | 0.002887   |   0.0 |  6.90
+Neigh   | 0          | 0          | 0          |   0.0 |  0.00
+Comm    | 0.00016    | 0.00016    | 0.00016    |   0.0 |  0.38
+Output  | 0          | 0          | 0          |   0.0 |  0.00
+Modify  | 0          | 0          | 0          |   0.0 |  0.00
+Other   |            | 0.000519   |            |       |  1.24
+
+Nlocal:           5000 ave        5000 max        5000 min
+Histogram: 1 0 0 0 0 0 0 0 0 0
+Nghost:           4578 ave        4578 max        4578 min
+Histogram: 1 0 0 0 0 0 0 0 0 0
+Neighs:         250393 ave      250393 max      250393 min
+Histogram: 1 0 0 0 0 0 0 0 0 0
+
+Total # of neighbors = 250393
+Ave neighs/atom = 50.0786
+Ave special neighs/atom = 5.76
+Neighbor list builds = 0
+Dangerous builds = 0
+
+# --- Initialize velocities ---
+reset_timestep  0
+timestep        0.005
+velocity        all create 1.0 12345 dist gaussian
+
+# --- NVT equilibration (Langevin) ---
+fix             1 all langevin 1.0 1.0 0.1 12345
+fix             2 all nve
+thermo          100
+thermo_style    custom step temp press pe density
+run 0
+Generated 0 of 0 mixed pair_coeff terms from geometric mixing rule
+Per MPI rank memory allocation (min/avg/max) = 7.459 | 7.459 | 7.459 Mbytes
+   Step          Temp          Press          PotEng        Density    
+         0   1              1.3101619e+16  3.8534174e+15  0.85000001   
+Loop time of 2e-06 on 1 procs for 0 steps with 5000 atoms
+
+0.0% CPU use with 1 MPI tasks x 1 OpenMP threads
+
+MPI task timing breakdown:
+Section |  min time  |  avg time  |  max time  |%varavg| %total
+---------------------------------------------------------------
+Pair    | 0          | 0          | 0          |   0.0 |  0.00
+Bond    | 0          | 0          | 0          |   0.0 |  0.00
+Neigh   | 0          | 0          | 0          |   0.0 |  0.00
+Comm    | 0          | 0          | 0          |   0.0 |  0.00
+Output  | 0          | 0          | 0          |   0.0 |  0.00
+Modify  | 0          | 0          | 0          |   0.0 |  0.00
+Other   |            | 2e-06      |            |       |100.00
+
+Nlocal:           5000 ave        5000 max        5000 min
+Histogram: 1 0 0 0 0 0 0 0 0 0
+Nghost:           4578 ave        4578 max        4578 min
+Histogram: 1 0 0 0 0 0 0 0 0 0
+Neighs:         250394 ave      250394 max      250394 min
+Histogram: 1 0 0 0 0 0 0 0 0 0
+
+Total # of neighbors = 250394
+Ave neighs/atom = 50.0788
+Ave special neighs/atom = 5.76
+Neighbor list builds = 0
+Dangerous builds = 0
+
+# --- Output final configuration ---
+write_data      melt_equilibrated.data
+System init for write_data ...
+Generated 0 of 0 mixed pair_coeff terms from geometric mixing rule
+print "Simulation completed successfully!"
+Simulation completed successfully!
+Total wall time: 0:00:00
